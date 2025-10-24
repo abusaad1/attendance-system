@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>نظام رصد الحضور والسلوك - معاذ بن جبل الابتدائية</title>
+
+  <!-- مكتبات للتصدير -->
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    :root{
+      --card-bg:#ffffff;
+      --accent:#2e8b57;
+      --muted:#666;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: "Tajawal", Arial, sans-serif;
+      background:#f3f6f8;
+      margin:0;
+      padding:20px;
+      color:#222;
+      direction:rtl;
+    }
+    .wrap{
+      max-width:1150px;
+      margin:0 auto;
+    }
+    header{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      margin-bottom:16px;
+      flex-wrap:wrap;
+    }
+    header img{
+      width:60px;
+      height:60px;
+      object-fit:contain;
+      border-radius:6px;
+    }
+    h1{font-size:20px;margin:0}
+    .controls{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    select,input,button,textarea{
+      padding:8px 10px;
+      border-radius:6px;
+      border:1px solid #d0d7db;
+      font-size:14px;
+    }
+    button{
+      background:var(--accent);
+      color:#fff;
+      border:none;
+      cursor:pointer;
+    }
+    button.secondary{background:#4a90e2}
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 420px;
+      gap:16px;
+      align-items:start;
+    }
+    .card{
+      background:var(--card-bg);
+      padding:14px;
+      border-radius:10px;
+      box-shadow:0 6px 18px rgba(20,20,20,0.05);
+    }
+    .card h2{margin:0 0 10px 0;font-size:16px}
+    table{
+      width:100%;
+      border-collapse:collapse;
+      text-align:right;
+      font-size:14px;
+    }
+    th,td{
+      padding:8px 6px;
+      border-bottom:1px solid #eee;
+      vertical-align:middle;
+    }
+    th{background:#f8fafb;color:#333}
+    .small{font-size:13px;color:var(--muted)}
+    .actions button{margin-left:6px;padding:6px 8px;border-radius:6px}
+    .actions button.edit{background:#f39c12}
+    .actions button.del{background:#e74c3c}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px}
+    .badge.excellent{background:#dff6e6;color:#217a3a}
+    .badge.good{background:#fff3cd;color:#8a6d1f}
+    .badge.follow{background:#ffe6e6;color:#9b2b2b}
+    .form-row{display:flex;gap:8px;margin-bottom:8px}
+    .form-row input{flex:1}
+    .footer{margin-top:12px;text-align:left;font-size:13px;color:var(--muted)}
+    .note-text{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}
+    @media(max-width:980px){
+      .grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="logo.png" alt="شعار معاذ بن جبل الابتدائية" />
+      <div>
+        <h1>📋 نظام رصد الحضور والسلوك - معاذ بن جبل الابتدائية</h1>
+        <div class="small">اختر المعلم ثم الصف والفصل للعمل عليها</div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <label class="small">المعلم:</label>
+      <select id="teacherSelect"></select>
+      <button id="addTeacherBtn" class="secondary">➕ إضافة معلم</button>
+
+      <label class="small">الصف:</label>
+      <select id="gradeSelect"></select>
+
+      <label class="small">الفصل:</label>
+      <select id="sectionSelect"></select>
+
+      <button id="newStudentBtn">➕ إضافة طالب</button>
+      <button id="saveAllBtn">💾 حفظ</button>
+    </div>
+
+    <div class="grid">
+      <div class="card" id="studentsCard">
+        <h2>قائمة الطلاب <span id="classTitle" class="small"></span></h2>
+        <table id="studentsTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>اسم الطالب</th>
+              <th>ولي الأمر</th>
+              <th>حضور اليوم</th>
+              <th>السلوك / ملاحظة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="secondary" id="saveAttendanceBtn">حفظ حضور اليوم</button>
+          <button id="exportExcelBtn">تصدير Excel</button>
+          <button id="exportPdfBtn">تصدير PDF</button>
+        </div>
+        <div class="footer">ملاحظة: الحضور والملاحظات محفوظة محليًا. زر واتساب يفتح التطبيق/الموقع مع رسالة جاهزة.</div>
+      </div>
+
+      <div>
+        <div class="card" id="addCard">
+          <h2>إضافة / تعديل طالب</h2>
+          <div id="formContainer">
+            <div class="form-row">
+              <input id="studentName" placeholder="اسم الطالب" />
+              <input id="parentPhone" placeholder="رقم جوال ولي الأمر (مثال: 0501234567 أو 966501234567)" />
+            </div>
+            <div class="form-row">
+              <select id="studentBehavior">
+                <option value="excellent">سلوك: ممتاز</option>
+                <option value="good">سلوك: جيد</option>
+                <option value="follow">سلوك: يحتاج متابعة</option>
+              </select>
+              <input id="studentIdHidden" type="hidden" />
+            </div>
+            <div class="form-row">
+              <textarea id="studentNote" placeholder="اكتب ملاحظة المعلم هنا" style="flex:1"></textarea>
+            </div>
+            <div class="form-row">
+              <label>إرسال الملاحظة إلى:</label>
+              <select id="sendToSelect">
+                <option value="parent">ولي الأمر</option>
+                <option value="manager">المدير</option>
+                <option value="assistant">الوكيل</option>
+                <option value="counselor">المرشد الطلابي</option>
+                <option value="all">الكل</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button id="addSaveBtn">إضافة / حفظ</button>
+              <button id="clearFormBtn" class="secondary">مسح النموذج</button>
+              <button id="sendNoteBtn" class="secondary">📤 إرسال الملاحظة</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h2>تقرير الفصل</h2>
+          <div id="reportArea">
+            <p class="small">التاريخ: <span id="todayDate"></span></p>
+            <p>عدد الطلاب: <strong id="totalCount">0</strong></p>
+            <p>حاضر: <strong id="presentCount">0</strong> | غائب: <strong id="absentCount">0</strong> | متأخر: <strong id="lateCount">0</strong></p>
+            <p>سلوك — ممتاز: <strong id="bExcellent">0</strong> | جيد: <strong id="bGood">0</strong> | يحتاج متابعة: <strong id="bFollow">0</strong></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// بيانات الصفوف والفصول
+const GRADES = ["رابع","خامس","سادس"];
+const SECTIONS = ["أ","ب","ج","د"];
+const STORAGE_KEY = "school_attendance_final_v3";
+
+// أرقام الجهات (يمكن تعديلها حسب المدرسة)
+const CONTACTS = {
+  manager: "966500000001",
+  assistant: "966500000002",
+  counselor: "966500000003"
+};
+
+let state = { teachers: [], classes: {} };
+
+// DOM
+const teacherSelect = document.getElementById("teacherSelect");
+const addTeacherBtn = document.getElementById("addTeacherBtn");
+const gradeSelect = document.getElementById("gradeSelect");
+const sectionSelect = document.getElementById("sectionSelect");
+const studentsTableBody = document.querySelector("#studentsTable tbody");
+const classTitle = document.getElementById("classTitle");
+const todayDateEl = document.getElementById("todayDate");
+const totalCountEl = document.getElementById("totalCount");
+const presentCountEl = document.getElementById("presentCount");
+const absentCountEl = document.getElementById("absentCount");
+const lateCountEl = document.getElementById("lateCount");
+const bExcellent = document.getElementById("bExcellent");
+const bGood = document.getElementById("bGood");
+const bFollow = document.getElementById("bFollow");
+
+const studentNameInput = document.getElementById("studentName");
+const parentPhoneInput = document.getElementById("parentPhone");
+const studentBehaviorSelect = document.getElementById("studentBehavior");
+const studentIdHidden = document.getElementById("studentIdHidden");
+const studentNoteInput = document.getElementById("studentNote");
+const sendToSelect = document.getElementById("sendToSelect");
+
+const newStudentBtn = document.getElementById("newStudentBtn");
+const addSaveBtn = document.getElementById("addSaveBtn");
+const clearFormBtn = document.getElementById("clearFormBtn");
+const saveAttendanceBtn = document.getElementById("saveAttendanceBtn");
+const saveAllBtn = document.getElementById("saveAllBtn");
+const exportExcelBtn = document.getElementById("exportExcelBtn");
+const exportPdfBtn = document.getElementById("exportPdfBtn");
+const sendNoteBtn = document.getElementById("sendNoteBtn");
+
+// --- utility ---
+function todayISO(){ const d=new Date(); return d.toISOString().split('T')[0]; }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+// --- load/save ---
+function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){ try{ state = JSON.parse(raw); }catch(e){ state={teachers:[],classes:{}};} }
+  else{
+    state={teachers:["معلم 1"],classes:{}};
+    GRADES.forEach(g=>SECTIONS.forEach(s=>state.classes[`${g}|${s}`]={grade:g,section:s,students:[],attendance:[]})); saveState();
+  }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+// --- class helpers ---
+function classKey(g,s){ return `${g}|${s}`; }
+function getCurrentClass(){ return state.classes[classKey(gradeSelect.value,sectionSelect.value)]; }
+function setClassTitle(){ classTitle.textContent=`- ${gradeSelect.value} ${sectionSelect.value}`; }
+
+// --- render ---
+function renderTeacherSelector(){ teacherSelect.innerHTML = state.teachers.map(t=>`<option>${t}</option>`).join(""); }
+function renderGradeSectionSelectors(){ gradeSelect.innerHTML=GRADES.map(g=>`<option>${g}</option>`).join(""); sectionSelect.innerHTML=SECTIONS.map(s=>`<option>${s}</option>`).join(""); }
+function behaviorBadge(code){ return code==="excellent"?'<span class="badge excellent">ممتاز</span>':code==="good"?'<span class="badge good">جيد</span>':'<span class="badge follow">يحتاج متابعة</span>'; }
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function renderStudentsTable(){
+  const cls=getCurrentClass(); if(!cls)return; studentsTableBody.innerHTML="";
+  cls.students.forEach((stu,idx)=>{
+    const notePreview=stu.note?`<span class="note-text" title="${escapeHtml(stu.note)}">${escapeHtml(stu.note)}</span>`:`<span class="small">لا توجد ملاحظة</span>`;
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td>${idx+1}</td>
+      <td>${escapeHtml(stu.name)}</td>
+      <td>${escapeHtml(stu.parentPhone||"---")}</td>
+      <td>
+        <select data-stu="${stu.id}" class="attendanceSelect">
+          <option value="Present">حاضر</option>
+          <option value="Absent">غائب</option>
+          <option value="Late">متأخر</option>
+        </select>
+      </td>
+      <td>
+        ${behaviorBadge(stu.behavior)}
+        <div style="margin-top:6px">${notePreview}</div>
+      </td>
+      <td class="actions">
+        <button class="edit" data-id="${stu.id}">تعديل</button>
+        <button class="del" data-id="${stu.id}">حذف</button>
+        <button class="wh" data-id="${stu.id}">📱 واتساب</button>
+      </td>
+    `;
+    studentsTableBody.appendChild(tr);
+  });
+  const today=todayISO();
+  const att=cls.attendance.find(x=>x.date===today);
+  if(att){ att.records.forEach(r=>{ const sel=document.querySelector(`select.attendanceSelect[data-stu="${r.studentId}"]`); if(sel) sel.value=r.status;}); } else { document.querySelectorAll("select.attendanceSelect").forEach(s=>s.value="Present"); }
+
+  document.querySelectorAll("button.edit").forEach(b=>b.addEventListener("click",()=>openEditForm(b.dataset.id)));
+  document.querySelectorAll("button.del").forEach(b=>b.addEventListener("click",()=>{ if(confirm("هل تريد حذف الطالب؟")) deleteStudent(b.dataset.id); }));
+  document.querySelectorAll("button.wh").forEach(b=>b.addEventListener("click",()=>sendWhatsApp(b.dataset.id)));
+  updateReport();
+}
+
+function updateReport(){
+  const cls=getCurrentClass(); if(!cls)return;
+  const today=todayISO();
+  const att=cls.attendance.find(x=>x.date===today);
+  let present=0,absent=0,late=0;
+  if(att){ att.records.forEach(r=>{ if(r.status==="Present") present++; else if(r.status==="Absent") absent++; else if(r.status==="Late") late++; }); } else present=cls.students.length;
+  let be=0,bg=0,bf=0; cls.students.forEach(s=>{ if(s.behavior==="excellent") be++; else if(s.behavior==="good") bg++; else bf++; });
+  totalCountEl.textContent=cls.students.length; presentCountEl.textContent=present; absentCountEl.textContent=absent; lateCountEl.textContent=late; bExcellent.textContent=be; bGood.textContent=bg; bFollow.textContent=bf;
+  todayDateEl.textContent=todayISO();
+}
+
+// --- CRUD الطلاب ---
+function addOrUpdateStudent(){
+  const name=studentNameInput.value.trim(), phone=parentPhoneInput.value.trim(), behavior=studentBehaviorSelect.value, note=studentNoteInput.value.trim();
+  if(!name){ alert("أدخل اسم الطالب."); return; }
+  const cls=getCurrentClass(); if(!cls)return;
+  const editingId=studentIdHidden.value;
+  if(editingId){ const s=cls.students.find(x=>x.id===editingId); if(s){ s.name=name; s.parentPhone=phone; s.behavior=behavior; s.note=note; } addSaveBtn.textContent="إضافة"; studentIdHidden.value=""; } else { cls.students.push({id:uid(),name,behavior, parentPhone:phone,note,createdAt:new Date().toISOString()}); }
+  saveState(); clearForm(); renderStudentsTable();
+}
+function openEditForm(id){ const cls=getCurrentClass(); const s=cls.students.find(x=>x.id===id); if(!s)return; studentNameInput.value=s.name; parentPhoneInput.value=s.parentPhone||""; studentBehaviorSelect.value=s.behavior||"good"; studentNoteInput.value=s.note||""; studentIdHidden.value=s.id; addSaveBtn.textContent="حفظ التعديل"; }
+function deleteStudent(id){ const cls=getCurrentClass(); if(!cls)return; cls.students=cls.students.filter(s=>s.id!==id); cls.attendance.forEach(day=>{ day.records=day.records.filter(r=>r.studentId!==id); }); saveState(); renderStudentsTable(); }
+function clearForm(){ studentNameInput
